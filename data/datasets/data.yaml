@@ -1,0 +1,4 @@
+path: /Users/quanta/Documents/Project/AutocadPrice/exp/datasets
+train: /Users/quanta/Documents/Project/AutocadPrice/exp/datasets/images/train
+val: /Users/quanta/Documents/Project/AutocadPrice/exp/datasets/images/val
+names: []  # TODO: 填写类别名称列表，如 ['cat','dog']

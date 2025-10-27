@@ -1,0 +1,151 @@
+/* Conf.module.less */
+/* 注意：CSS Modules 会处理类名，因此无需修改原始类名结构 */
+.gConf {
+  flex: 1 1;
+  display: flex;
+  flex-direction: column;
+  color: #000;
+  background: var(--dashboard-bg);
+  height: calc(100vh - 75px);
+
+  .mConf {
+    margin: 30px 40px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+
+    .mBtn {
+      height: 40px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+
+      i {
+        margin-right: 10px;
+      }
+    }
+
+    .mFun {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 10px 20px;
+
+      .mBtn {
+        width: 150px;
+        background: #20840b;
+      }
+    }
+
+    .mList {
+      display: flex;
+      flex-direction: column;
+      font-size: 16px;
+      background: #fff;
+
+      .mRow {
+        display: flex;
+        padding: 0 10px;
+        align-items: center;
+
+        /* 使用 :global 定义需要全局生效的样式（如可能被第三方库使用的样式） */
+        &:global(:nth-child(1)) {
+          background: #2564b2 !important;
+          height: 60px !important;
+          color: #fff;
+          font-weight: bold;
+          font-size: 15px;
+        }
+
+        &:nth-child(2n + 1) {
+          background: #eee;
+        }
+
+        & > span {
+          padding: 10px;
+          text-align: center;
+
+          &:nth-child(1) {
+            width: 80px;
+          }
+
+          &:nth-child(2) {
+            width: 100px;
+          }
+
+          &:nth-child(3) {
+            width: 100px;
+          }
+
+          &:nth-child(4) {
+            width: 180px;
+          }
+
+          &:nth-child(n + 5) {
+            width: 120px;
+          }
+
+          &:nth-child(11) {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+
+            .mBtn {
+              width: 100px;
+
+              & + .mBtn {
+                margin-left: 10px;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  .mForm {
+    position: absolute;
+    width: 100%;
+    top: 0;
+    bottom: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    .mWrap {
+      width: 600px;
+      background: #fff;
+      padding: 20px 30px;
+
+      .mFun {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+
+        button {
+          height: 40px;
+          width: 150px;
+
+          & + button {
+            margin-left: 20px;
+          }
+        }
+      }
+    }
+  }
+}
+
+.fcGreen {
+  color: #20840b !important;
+}
+
+.fcRed {
+  color: #c00 !important;
+}
