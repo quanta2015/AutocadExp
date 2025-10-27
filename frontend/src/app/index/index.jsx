@@ -126,7 +126,9 @@ const Run = () => {
               <div className={styles.info}>
                 <div className={styles.id}>ID: {item.id}</div>
                 <div className={styles.status}>状态: {item.status}</div>
-                <div className={styles.time}>数据数量: {23}</div>
+                <div>
+                  零件数量: <i className={styles.count}>{item.detection_count}</i>
+                </div>
                 <div className={styles.time}>创建时间: {item.created_at}</div>
               </div>
             </div>

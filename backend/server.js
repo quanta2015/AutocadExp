@@ -66,11 +66,18 @@ app.post("/api/projects", upload.single("pdf"), async (req, res) => {
 // 工程状态查询接口
 app.get("/api/projects", async (req, res) => {
   try {
-    const [results] = await db
-      .promise()
-      .query(
-        `SELECT id, name, status, png_path, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') as created_at FROM projects p`
-      );
+    const [results] = await db.promise().query(
+      `SELECT 
+          p.id, 
+          p.name, 
+          p.status, 
+          p.png_path, 
+          DATE_FORMAT(p.created_at, '%Y-%m-%d %H:%i') AS created_at,
+          COUNT(d.id) AS detection_count 
+      FROM projects p
+      LEFT JOIN detections d ON p.id = d.project_id 
+      GROUP BY p.id;`
+    );
     if (results.length === 0) {
       return res.status(404).json({ error: "工程不存在" });
     }

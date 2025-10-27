@@ -32,8 +32,8 @@ python resample.py \
 
 ```bash
 # convert.py 将pdf转换成png
-
+# predictService.py 使用模型标注零件
 
 # 加密
-pyarmor gen --output dist convert.py
+pyarmor gen --output dist convert.py predictService.py
 ```

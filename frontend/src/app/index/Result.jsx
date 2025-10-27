@@ -357,6 +357,33 @@ const AnnotationCanvas = ({ id, close }) => {
     setShowPrec(e.target.checked);
   };
 
+  const resetZoom = () => {
+    // 复位到适配居中
+    const img = imgRef.current;
+    const cont = containerRef.current;
+    if (img && cont) {
+      const rect = cont.getBoundingClientRect();
+      const scaleX = rect.width / img.width;
+      const scaleY = rect.height / img.height;
+      const initScale = Math.min(scaleX, scaleY, 1);
+      const scaledW = img.width * initScale;
+      const scaledH = img.height * initScale;
+      const initOffsetX = (rect.width - scaledW) / 2;
+      const initOffsetY = (rect.height - scaledH) / 2;
+
+      scaleRef.current = initScale;
+      offsetRef.current = { x: initOffsetX, y: initOffsetY };
+      setScale(initScale);
+      setOffset({ x: initOffsetX, y: initOffsetY });
+      scheduleDraw();
+    } else {
+      setScaleKeepCenter(1);
+      offsetRef.current = { x: 0, y: 0 };
+      setOffset({ x: 0, y: 0 });
+      scheduleDraw();
+    }
+  };
+
   return (
     <div className={styles.result}>
       <Card
@@ -368,85 +395,66 @@ const AnnotationCanvas = ({ id, close }) => {
           </Space>
         }
         extra={
-          <Space wrap>
-            <Checkbox checked={showPrec} onChange={chgShowPrec}>
-              是否显示准确率
-            </Checkbox>
-            <span>缩放:</span>
-            <Button
-              size="small"
-              icon={<ZoomOutOutlined />}
-              onClick={() => setScaleKeepCenter(Math.max(MIN_SCALE, +(scale / 1.1).toFixed(3)))}
-            />
-            <Slider
-              min={MIN_SCALE}
-              max={MAX_SCALE}
-              step={0.01}
-              value={scale}
-              onChange={(v) => setScaleKeepCenter(v)}
-              style={{ width: 120 }}
-              tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
-            />
-            <Button
-              size="small"
-              icon={<ZoomInOutlined />}
-              onClick={() => setScaleKeepCenter(Math.min(MAX_SCALE, +(scale * 1.1).toFixed(3)))}
-            />
-            <Button
-              size="small"
-              icon={<RedoOutlined />}
-              onClick={() => {
-                // 复位到适配居中
-                const img = imgRef.current;
-                const cont = containerRef.current;
-                if (img && cont) {
-                  const rect = cont.getBoundingClientRect();
-                  const scaleX = rect.width / img.width;
-                  const scaleY = rect.height / img.height;
-                  const initScale = Math.min(scaleX, scaleY, 1);
-                  const scaledW = img.width * initScale;
-                  const scaledH = img.height * initScale;
-                  const initOffsetX = (rect.width - scaledW) / 2;
-                  const initOffsetY = (rect.height - scaledH) / 2;
-
-                  scaleRef.current = initScale;
-                  offsetRef.current = { x: initOffsetX, y: initOffsetY };
-                  setScale(initScale);
-                  setOffset({ x: initOffsetX, y: initOffsetY });
-                  scheduleDraw();
-                } else {
-                  setScaleKeepCenter(1);
-                  offsetRef.current = { x: 0, y: 0 };
-                  setOffset({ x: 0, y: 0 });
-                  scheduleDraw();
-                }
-              }}
-            >
-              复位
-            </Button>
-
-            <span>类别:</span>
-            <Select
-              value={selectedClass}
-              onChange={setSelectedClass}
-              style={{ width: 120 }}
-              options={classes.map((cls) => ({ value: cls, label: LABEL[cls] }))}
-            />
-
-            <span>置信度:</span>
-            <Slider
-              min={0.6}
-              max={1}
-              step={0.01}
-              value={confidenceThreshold}
-              onChange={(v) => setConfidenceThreshold(v)}
-              style={{ width: 120 }}
-              tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
-            />
-            <Button type="primary" style={{ marginLeft: 50 }} danger onClick={close} size="small">
-              返回
-            </Button>
-          </Space>
+          <div className={styles.extra}>
+            <Space>
+              <span>缩放:</span>
+              <Button
+                size="small"
+                icon={<ZoomOutOutlined />}
+                onClick={() => setScaleKeepCenter(Math.max(MIN_SCALE, +(scale / 1.1).toFixed(3)))}
+              />
+              <Slider
+                min={MIN_SCALE}
+                max={MAX_SCALE}
+                step={0.01}
+                value={scale}
+                onChange={(v) => setScaleKeepCenter(v)}
+                style={{ width: 120 }}
+                tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
+              />
+              <Button
+                size="small"
+                icon={<ZoomInOutlined />}
+                onClick={() => setScaleKeepCenter(Math.min(MAX_SCALE, +(scale * 1.1).toFixed(3)))}
+              />
+            </Space>
+            <Space>
+              <Button size="small" icon={<RedoOutlined />} onClick={() => resetZoom()}>
+                复位
+              </Button>
+            </Space>
+            <Space>
+              <span>类别:</span>
+              <Select
+                value={selectedClass}
+                onChange={setSelectedClass}
+                style={{ width: 120 }}
+                options={classes.map((cls) => ({ value: cls, label: LABEL[cls] }))}
+              />
+            </Space>
+            <Space>
+              <Checkbox className={styles.checkbox} checked={showPrec} onChange={chgShowPrec}>
+                显示置信度
+              </Checkbox>
+            </Space>
+            <Space>
+              <span>置信度:</span>
+              <Slider
+                min={0.6}
+                max={1}
+                step={0.01}
+                value={confidenceThreshold}
+                onChange={(v) => setConfidenceThreshold(v)}
+                style={{ width: 120 }}
+                tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
+              />
+            </Space>
+            <Space>
+              <Button type="primary" danger onClick={close} size="small">
+                返回
+              </Button>
+            </Space>
+          </div>
         }
       >
         <div className={styles.canvasContainer}>
