@@ -80,7 +80,7 @@ const Run = () => {
 
       const r = await post(urls.API_PROJECT_LIST, formData, {
         headers: { "Content-Type": "multipart/form-data" },
-        timeout: 60000,
+        timeout: 600000,
         onUploadProgress: (progressEvent) => {
           const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
           setProgress(percent);

@@ -8,6 +8,8 @@ const { exec } = require("child_process");
 const CONVERT_APP = "convert.py";
 const DETECT_APP = "predict.py";
 
+const PY_BIN = process.env.PYTHON || "/usr/bin/python3"; // 如不对，请改成你机器上的绝对路径
+
 /**
  * 异步处理工程的主要函数
  * @param {number} projectId - 工程ID

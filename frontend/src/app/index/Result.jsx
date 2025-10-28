@@ -85,15 +85,8 @@ const AnnotationCanvas = ({ id, close }) => {
 
     const s = scaleRef.current;
     const { x: ox, y: oy } = offsetRef.current;
-
-    // const drawW = imgNatural.w * s;
-    // const drawH = imgNatural.h * s;
-
     const drawW = natW * s;
     const drawH = natH * s;
-
-    // 需要极致锐利时开启：关闭平滑
-    // ctx.imageSmoothingEnabled = false;
 
     ctx.drawImage(img, ox, oy, drawW, drawH);
 
@@ -107,7 +100,6 @@ const AnnotationCanvas = ({ id, close }) => {
       const sy2 = y2 * s + oy;
 
       const color = `rgb(180,0,0)`;
-
       ctx.beginPath();
       ctx.rect(sx1, sy1, sx2 - sx1, sy2 - sy1);
       ctx.lineWidth = 2;
@@ -440,7 +432,7 @@ const AnnotationCanvas = ({ id, close }) => {
             <Space>
               <span>置信度:</span>
               <Slider
-                min={0.6}
+                min={0.1}
                 max={1}
                 step={0.01}
                 value={confidenceThreshold}

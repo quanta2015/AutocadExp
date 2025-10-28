@@ -37,3 +37,8 @@ python resample.py \
 # 加密
 pyarmor gen --output dist convert.py predictService.py
 ```
+
+ffmpeg -i input.mov -vcodec copy -an output.mp4
+
+
+ultralytics python3-opencv pymupdf

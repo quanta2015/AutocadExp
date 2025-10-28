@@ -1,0 +1,12 @@
+[BUG]: no found input "convert.py"
+
+## Command Line
+/Library/Frameworks/Python.framework/Versions/3.11/bin/pyarmor gen --output dist convert.py predictService.py
+
+## Environments
+Python 3.11.5
+Pyarmor 9.1.9 (trial), 000000, non-profits
+Platform darwin.aarch64
+Native darwin.arm64
+Home /Users/quanta/.pyarmor
+
