@@ -46,7 +46,22 @@ const AnnotationCanvas = ({ id, close }) => {
   const [ctxMenu, setCtxMenu] = useState({ visible: false, x: 0, y: 0, det: null });
   const [editState, setEditState] = useState({ open: false, det: null, value: null });
 
-  console.log(detections, "debug");
+  // —— 选择相关 —— //
+  const isSelectingRef = useRef(false); // 是否处于框选中
+  const selStartRef = useRef({ x: 0, y: 0 }); // 选择起点（图片坐标）
+  const selRectRef = useRef(null); // 当前选择框（图片坐标 {x1,y1,x2,y2}）
+  const selectedIdsRef = useRef(new Set()); // 已选中的 id 集合（可见集里）
+
+  const normalizeRect = (r) => ({
+    x1: Math.min(r.x1, r.x2),
+    y1: Math.min(r.y1, r.y2),
+    x2: Math.max(r.x1, r.x2),
+    y2: Math.max(r.y1, r.y2)
+  });
+
+  const rectIntersect = (a, b) => !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
+
+  // console.log(detections, "debug");
 
   /** rAF 调度 */
   const scheduleDraw = () => {
@@ -89,14 +104,16 @@ const AnnotationCanvas = ({ id, close }) => {
 
     // 画框
     for (const det of detsRef.current) {
-      const { x1, y1, x2, y2, score, cls } = det;
+      const { x1, y1, x2, y2, score, cls, id } = det;
 
       const sx1 = x1 * s + ox;
       const sy1 = y1 * s + oy;
       const sx2 = x2 * s + ox;
       const sy2 = y2 * s + oy;
 
-      const color = `rgb(180,0,0)`;
+      const selected = selectedIdsRef.current.has(id);
+      const color = selected ? "rgb(0,180,0)" : "rgb(180,0,0)";
+      const fill = selected ? "rgba(0,180,0,0.12)" : "rgba(180,0,0,0.12)";
 
       ctx.beginPath();
       ctx.rect(sx1, sy1, sx2 - sx1, sy2 - sy1);
@@ -104,7 +121,7 @@ const AnnotationCanvas = ({ id, close }) => {
       ctx.strokeStyle = color;
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(180,0,0,0.12)";
+      ctx.fillStyle = fill;
       ctx.fill();
 
       const label = showPrecRef.current ? `${LABEL[cls]} ${(score * 100).toFixed(1)}%` : LABEL[cls];
@@ -115,6 +132,22 @@ const AnnotationCanvas = ({ id, close }) => {
       ctx.fillRect(sx1, sy1 - th, tw, th);
       ctx.fillStyle = "#fff";
       ctx.fillText(label, sx1 + 4, sy1 - 5);
+    }
+
+    // 画选择框（如果存在）
+    if (selRectRef.current) {
+      const r = normalizeRect(selRectRef.current);
+      const rsx1 = r.x1 * s + ox;
+      const rsy1 = r.y1 * s + oy;
+      const rsx2 = r.x2 * s + ox;
+      const rsy2 = r.y2 * s + oy;
+
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgb(0,180,0)";
+      ctx.strokeRect(rsx1, rsy1, rsx2 - rsx1, rsy2 - rsy1);
+      ctx.restore();
     }
   };
 
@@ -212,9 +245,64 @@ const AnnotationCanvas = ({ id, close }) => {
     canvas.height = Math.max(200, Math.floor(rect.height));
   }, []);
 
-  /** 鼠标拖拽 */
+  // console.log(detections, "debug");
+
+  // 键盘 Delete/Backspace 删除所选
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      // ESC：清空所有选中与框选
+      if (e.key === "Escape") {
+        if (selectedIdsRef.current.size || selRectRef.current) {
+          selectedIdsRef.current.clear();
+          selRectRef.current = null;
+          scheduleDraw();
+          message.info("已取消选择");
+        }
+        return;
+      }
+
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      const ids = Array.from(selectedIdsRef.current || []);
+      if (!ids.length) return;
+
+      setDetections(detections.filter((item) => !new Set(ids).has(item.id)));
+
+      // 清空选择态与选择框，并重绘
+      selectedIdsRef.current.clear();
+      selRectRef.current = null;
+      scheduleDraw();
+      message.success(`已删除 ${ids.length} 个标注`);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detections]);
+
+  /** 鼠标按下：Ctrl+左键 → 框选；普通左键 → 拖拽 */
   const onMouseDown = (e) => {
-    if (e.button !== 0) return; // 仅左键拖拽
+    if (e.button !== 0) return;
+
+    // 计算画布内坐标 → 转为图片原始坐标
+    const cont = containerRef.current;
+    const rect = cont.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const s = scaleRef.current;
+    const { x: ox, y: oy } = offsetRef.current;
+    const ix = (px - ox) / s;
+    const iy = (py - oy) / s;
+
+    if (e.ctrlKey) {
+      // 进入框选模式
+      isSelectingRef.current = true;
+      selStartRef.current = { x: ix, y: iy };
+      selRectRef.current = { x1: ix, y1: iy, x2: ix, y2: iy }; // 初始 0 大小
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", onMouseUp);
+      scheduleDraw();
+      return;
+    }
+
+    // 普通拖拽平移
     setDragging(true);
     dragStartRef.current = {
       x: e.clientX - offsetRef.current.x,
@@ -225,6 +313,37 @@ const AnnotationCanvas = ({ id, close }) => {
   };
 
   const onMouseMove = (e) => {
+    if (isSelectingRef.current) {
+      const cont = containerRef.current;
+      const rect = cont.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const s = scaleRef.current;
+      const { x: ox, y: oy } = offsetRef.current;
+      const ix = (px - ox) / s;
+      const iy = (py - oy) / s;
+
+      // 更新选择框
+      selRectRef.current = normalizeRect({
+        x1: selStartRef.current.x,
+        y1: selStartRef.current.y,
+        x2: ix,
+        y2: iy
+      });
+
+      // 计算命中：仅对当前可见目标（detsRef.current）
+      const hitIds = new Set();
+      for (const d of detsRef.current) {
+        const r = { x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2 };
+        if (rectIntersect(r, selRectRef.current)) hitIds.add(d.id);
+      }
+      selectedIdsRef.current = hitIds;
+
+      scheduleDraw();
+      return;
+    }
+
+    // 拖拽平移
     offsetRef.current = {
       x: e.clientX - dragStartRef.current.x,
       y: e.clientY - dragStartRef.current.y
@@ -233,8 +352,13 @@ const AnnotationCanvas = ({ id, close }) => {
   };
 
   const onMouseUp = () => {
-    setDragging(false);
-    setOffset(offsetRef.current);
+    if (isSelectingRef.current) {
+      // 结束框选，但保留 selRectRef.current 与 selectedIdsRef.current（便于按 Del 删除）
+      isSelectingRef.current = false;
+    } else {
+      setDragging(false);
+      setOffset(offsetRef.current);
+    }
     window.removeEventListener("mousemove", onMouseMove);
     window.removeEventListener("mouseup", onMouseUp);
   };
@@ -503,7 +627,9 @@ const AnnotationCanvas = ({ id, close }) => {
           <Space>
             <EyeOutlined />
             标注结果可视化
-            <Tag color="blue">{filteredDetections.length} 个检测目标</Tag>
+            <Tag color="blue">
+              {filteredDetections.length} / {detections.length} 个检测目标
+            </Tag>
           </Space>
         }
         extra={
