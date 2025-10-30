@@ -11,6 +11,12 @@ const { processProjectAsync } = require("./process");
 const { upload } = require("./config/multerConfig");
 
 const app = express();
+// 解析 application/json
+app.use(express.json());
+
+// 解析 application/x-www-form-urlencoded
+app.use(express.urlencoded({ extended: true }));
+
 app.use(cors());
 app.use(express.static(__dirname + "/"));
 
@@ -171,6 +177,37 @@ app.get("/api/project", async (req, res) => {
   } catch (error) {
     console.error("查询工程状态错误:", error);
     res.status(500).json({ error: "服务器内部错误" });
+  }
+});
+
+// 保存检测结果接口
+app.post("/api/detection/save", async (req, res) => {
+  try {
+    const { id, detections } = req.body;
+    if (!id || !detections) {
+      return res.status(400).json({ error: "缺少项目ID或检测数据" });
+    }
+
+    // 清除旧检测数据
+    await db.promise().query("DELETE FROM detections WHERE project_id = ?", [id]);
+
+    // 如果没有检测数据，直接返回成功
+    if (detections.length === 0) {
+      return res.status(200).json({ success: true, message: "检测结果保存成功" });
+    }
+
+    // 批量插入新检测数据
+    const placeholders = detections.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ");
+    const values = detections.flatMap((d) => [id, d.x1, d.y1, d.x2, d.y2, d.score, d.cls]);
+
+    await db
+      .promise()
+      .query(`INSERT INTO detections (project_id, x1, y1, x2, y2, score, cls) VALUES ${placeholders}`, values);
+
+    res.status(200).json({ success: true, message: "检测结果保存成功" });
+  } catch (error) {
+    console.error("保存检测结果错误:", error);
+    res.status(500).json({ success: false, message: "服务器内部错误" });
   }
 });
 
