@@ -7,8 +7,9 @@ const { exec } = require("child_process");
 // const CONVERT_APP = "pdf_converter.py";
 const CONVERT_APP = "convert.py";
 const DETECT_APP = "predict.py";
+const PY_BIN = "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3";
 
-const PY_BIN = process.env.PYTHON || "/usr/bin/python3"; // 如不对，请改成你机器上的绝对路径
+// const PY_BIN = process.env.PYTHON || "/usr/bin/python3"; // 如不对，请改成你机器上的绝对路径
 
 /**
  * 异步处理工程的主要函数
@@ -92,7 +93,7 @@ async function runPythonDetection(pngUrl) {
     if (!fs.existsSync(pngUrl)) return reject(new Error(`PNG 文件不存在: ${pngUrl}`));
 
     // 强制CPU以避免无GPU环境异常；阈值在脚本里已下调到0.10
-    const command = `python3 "${pythonScriptPath}" --model "${modelPath}" --image "${pngUrl}" --device cpu`;
+    const command = `${PY_BIN} "${pythonScriptPath}" --model "${modelPath}" --image "${pngUrl}" --device cpu`;
 
     // console.log(`执行命令: ${command}`);
     exec(command, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -132,7 +133,7 @@ async function convertPdfToPng(pdfPath, projectId) {
     const options = {
       mode: "text",
       pythonOptions: ["-u"], // 无缓冲
-      pythonPath: "python", // 需要的话改成你的解释器绝对路径
+      pythonPath: PY_BIN, // 需要的话改成你的解释器绝对路径
       scriptPath: __dirname,
       args: [pdfPath, outputDir],
       timeout: 300000

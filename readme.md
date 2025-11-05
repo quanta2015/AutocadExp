@@ -12,8 +12,12 @@ python predict.py \
 node rename.js
 
 # 3. split.py 分割集合
-python split.py --root datasets --val 0.2 --test 0.0 --mode copy \
+python split.py --root datasets --val 0.2 --test 0.0 --mode move \
     --seed 42 --create-empty-labels --yaml-out datasets/data.yaml
+
+
+python split2.py --root datasets --val 0.2 --mode move --seed 42 --stratify-by-class
+
 
 # 4. resample.py 重新采样数据集
 python resample.py \
@@ -42,3 +46,8 @@ ffmpeg -i input.mov -vcodec copy -an output.mp4
 
 
 ultralytics python3-opencv pymupdf
+
+
+
+
+http://47.114.124.209/datasets.zip
