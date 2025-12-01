@@ -3,10 +3,10 @@
 ```bash
 # 1. predict.py 验证模型处理的结果
 python predict.py \
- --model ./best.pt \
- --source ./data \
- --out ./result \
- --conf 0.7 --iou 0.45 --imgsz-cap 1536 --tile 640 --overlap 0.2 --vis-conf 0.7
+ --model ../backend/model/best.pt \
+ --source ./dataset_img \
+ --out ./dataset_result \
+ --conf 0.7 --iou 0.6 --imgsz-cap 1600 --tile 640 --overlap 0.3 --vis-conf 0.1
 
 # 2. rename.js 将标注后的数据拷贝到 datasets
 node rename.js
@@ -22,7 +22,7 @@ python split2.py --root datasets --val 0.2 --mode move --seed 42 --stratify-by-c
 # 4. resample.py 重新采样数据集
 python resample.py \
   --src ./datasets \
-  --dst ./dataset_tiled \
+  --dst ./datasets_tiled \
   --imgsz 640 \
   --overlap 0.2 \
   --min-wh 8 8 \
@@ -39,15 +39,26 @@ python resample.py \
 # predictService.py 使用模型标注零件
 
 # 加密
-pyarmor gen --output dist convert.py predictService.py
+pyarmor gen --output dist convert.py predict.py
+pyarmor gen --output dist predict.py
 ```
 
 ffmpeg -i input.mov -vcodec copy -an output.mp4
 
 
-ultralytics python3-opencv pymupdf
+ultralytics  pymupdf python3-opencv
+-i https://pypi.tuna.tsinghua.edu.cn/simple/
 
 
 
+
+
+```bash
+python3 -m venv yolo_project
+source yolo_project/bin/activate
+
+# 安装依赖
+pip3 install ultralytics opencv-python pymupdf 
+```
 
 http://47.114.124.209/datasets.zip

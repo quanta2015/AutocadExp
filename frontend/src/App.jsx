@@ -7,7 +7,8 @@ import token from "@/util/token";
 import { useSetAtom } from "jotai";
 const Login = lazy(() => import("./app/login"));
 const Index = lazy(() => import("./app/index"));
-const Conf = lazy(() => import("./app/conf"));
+const Mark = lazy(() => import("./app/mark"));
+// const Conf = lazy(() => import("./app/conf"));
 
 const Loading = () => (
   <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
@@ -57,7 +58,8 @@ const Layout = () => {
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route index element={<Index />} />
-          <Route path="conf" element={<Conf />} />
+          <Route path="mark" element={<Mark />} />
+          {/* <Route path="conf" element={<Conf />} /> */}
           {/* 未匹配到走首页（可按需改 404） */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

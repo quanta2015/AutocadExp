@@ -14,7 +14,7 @@ const Nav = () => {
 
   const MENU_MAIN = [
     { name: "工程管理", key: ["/"], role: 0, list: [] },
-    { name: "系统配置", key: ["/conf"], role: 0, list: [] }
+    { name: "系统配置", key: ["/mark"], role: 0, list: [] }
   ];
 
   const selMenu = (item, i) => {

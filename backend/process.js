@@ -9,7 +9,7 @@ const CONVERT_APP = "convert.py";
 const DETECT_APP = "predict.py";
 const PY_BIN = "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3";
 
-// const PY_BIN = process.env.PYTHON || "/usr/bin/python3"; // 如不对，请改成你机器上的绝对路径
+// const PY_BIN = process.env.PYTHON || "/usr/bin/python3";
 
 /**
  * 异步处理工程的主要函数
@@ -93,7 +93,7 @@ async function runPythonDetection(pngUrl) {
     if (!fs.existsSync(pngUrl)) return reject(new Error(`PNG 文件不存在: ${pngUrl}`));
 
     // 强制CPU以避免无GPU环境异常；阈值在脚本里已下调到0.10
-    const command = `${PY_BIN} "${pythonScriptPath}" --model "${modelPath}" --image "${pngUrl}" --device cpu`;
+    const command = `${PY_BIN} "${pythonScriptPath}" --model "${modelPath}" --image "${pngUrl}" --conf 0.7 --iou 0.6 --imgsz-cap 1536 --tile 640 --overlap 0.3`;
 
     // console.log(`执行命令: ${command}`);
     exec(command, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {

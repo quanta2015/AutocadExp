@@ -1,0 +1,386 @@
+.markManager {
+  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 40px;
+    font-size: 16px;
+    color: #666;
+  }
+
+  // .editForm {
+  //   background: #f5f5f5;
+  //   padding: 20px;
+  //   border-radius: 8px;
+  //   margin-bottom: 20px;
+
+  //   h3 {
+  //     margin-top: 0;
+  //     margin-bottom: 20px;
+  //     color: #333;
+  //   }
+  // }
+
+  .formGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+  }
+
+  .formGroup {
+    display: flex;
+    flex-direction: column;
+
+    &.fullWidth {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #555;
+    }
+
+    input,
+    textarea {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+  }
+
+  .formActions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    justify-content: flex-end;
+  }
+
+  .tableContainer {
+    overflow-x: auto;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+
+  .marksTable {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+
+    th {
+      background-color: #f8f9fa;
+      font-weight: bold;
+      color: #333;
+    }
+
+    tr:hover {
+      background-color: #f8f9fa;
+    }
+  }
+
+  .descCell {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .btnPrimary {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #0056b3;
+    }
+
+    &:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+  }
+
+  .btnSecondary {
+    background: #6c757d;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover {
+      background: #545b62;
+    }
+  }
+
+  .btnEdit {
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-right: 5px;
+
+    &:hover {
+      background: #1e7e34;
+    }
+  }
+
+  .btnDelete {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover {
+      background: #c82333;
+    }
+  }
+
+  .noData {
+    text-align: center;
+    padding: 40px;
+    color: #666;
+    font-style: italic;
+  }
+}
+
+// 在文件末尾添加以下样式
+.paginationContainer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding: 16px 0;
+
+  .ant-pagination {
+    .ant-pagination-item {
+      border-radius: 4px;
+
+      a {
+        color: #333;
+      }
+    }
+
+    .ant-pagination-item-active {
+      background-color: #007bff;
+      border-color: #007bff;
+
+      a {
+        color: white;
+      }
+    }
+
+    .ant-pagination-options {
+      .ant-select-selector {
+        border-radius: 4px;
+      }
+    }
+
+    .ant-pagination-jump-prev,
+    .ant-pagination-jump-next {
+      .ant-pagination-item-container {
+        .ant-pagination-item-link-icon {
+          color: #007bff;
+        }
+      }
+    }
+  }
+}
+
+// 颜色显示组件样式
+.colorDisplay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.colorBlock {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+
+  &:hover {
+    transform: scale(1.1);
+  }
+}
+
+.colorText {
+  font-size: 12px;
+  color: #666;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
+}
+
+// 颜色输入组样式
+.colorInputGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input[type="color"] {
+    width: 40px;
+    height: 40px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 2px;
+
+    &::-webkit-color-swatch {
+      border: none;
+      border-radius: 3px;
+    }
+
+    &::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+  }
+
+  input[type="text"] {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+}
+
+// 表格中颜色单元格的特殊样式
+.marksTable {
+  td:nth-child(5) {
+    // 第5列是颜色列
+    padding: 4px 8px;
+  }
+
+  .iconPreview {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+// 模态覆盖层样式
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 50px;
+  padding-bottom: 50px;
+  overflow-y: auto;
+  animation: fadeIn 0.3s ease;
+}
+
+.editFormModal {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  width: 90%;
+  max-width: 800px;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  animation: slideDown 0.3s ease;
+
+  // 模态框头部
+  .modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px 0;
+    border-bottom: 1px solid #f0f0f0;
+
+    h3 {
+      margin: 0;
+      color: #333;
+      font-size: 18px;
+      font-weight: 600;
+    }
+  }
+
+  .closeButton {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: #999;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+      background-color: #f5f5f5;
+      color: #666;
+    }
+  }
+
+  // 表单内容区域
+  .formGrid {
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .formActions {
+    padding: 16px 24px;
+    border-top: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    background: #fafafa;
+    border-radius: 0 0 8px 8px;
+  }
+}
+
+// 更新原有的编辑表单样式（保持向后兼容）
+.editForm {
+  // 原有的编辑表单样式可以保留，但模态框版本会覆盖它
+}
+
+// 确保主容器相对定位，用于内部绝对定位元素
+.markManager {
+  position: relative;
+  min-height: 100vh;
+}

@@ -7,7 +7,10 @@ if (mode === "development") {
 }
 
 if (mode === "production") {
-  API_SERVER = "http://121.40.124.170";
+  // API_SERVER = "http://121.40.124.170";
+  API_SERVER = "http://47.118.18.71";
+
+  
 }
 
 export { API_SERVER };

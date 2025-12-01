@@ -25,6 +25,7 @@
 }
 
 .item {
+  position: relative;
   height: 240px;
   display: flex;
   flex-direction: column;
@@ -41,6 +42,45 @@
     background: #888;
     cursor: pointer;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+
+    .del {
+      opacity: 1;
+    }
+  }
+
+  .del {
+    position: absolute;
+    height: 24px;
+    width: 24px;
+    border-radius: 3px;
+    background: #cc0000;
+    right: 0;
+    top: 0;
+    cursor: pointer;
+    transition: 0.5s;
+    z-index: 999;
+    color: #fff;
+    opacity: 0;
+    transition: all 0.3s ease-in-out;
+  }
+
+  .del:before,
+  .del:after {
+    content: " ";
+    position: absolute;
+    right: 11px;
+    top: 6px;
+    border-left: 1px solid #eee;
+    height: 13px;
+    width: 0;
+  }
+
+  .del:before {
+    transform: rotate(45deg);
+  }
+
+  .del:after {
+    transform: rotate(-45deg);
   }
 
   img {

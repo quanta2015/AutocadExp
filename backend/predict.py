@@ -1,12 +1,55 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-import os, sys, json, cv2, numpy as np
+"""
+自动根据图片分辨率与长宽比选择推理策略：
+- 大图/极端长宽比：滑窗推理（tile=640, overlap=0.2，与训练一致）
+- 普通图：整图推理（自动放大 imgsz，显存不足自动回退）
+并统一绘制可视化结果，支持批量目录处理。
+
+依赖：ultralytics>=8.x, opencv-python, numpy
+"""
+import json
+import os
+import sys
+import glob
+import time
+import math
+import argparse
+from typing import List, Tuple, Optional
+
+import cv2
+import numpy as np
 from ultralytics import YOLO
-from typing import List, Optional
 
 # ---- 日志全部走 stderr，stdout 只给 Node 解析 ----
 def eprint(*args, **kwargs):
     print(*args, file=sys.stderr, **kwargs)
+
+
+def resolve_device(req: str):
+    import torch
+    req = (str(req).strip().lower() if req is not None else "auto")
+    # 显式指定
+    if req in ("cpu", "-1"):
+        return "cpu"
+    if req in ("mps", "metal"):
+        return "mps" if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available() else "cpu"
+    # 自动选择
+    if req in ("auto", ""):
+        if torch.cuda.is_available():
+            return 0  # 第一块GPU
+        if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
+    # 解析数字
+    try:
+        idx = int(req)
+        if idx >= 0 and torch.cuda.is_available() and torch.cuda.device_count() > idx:
+            return idx
+        return "cpu"
+    except Exception:
+        return "cpu"
+
 
 # ==========================
 # 工具函数：NMS（numpy版）
@@ -40,17 +83,17 @@ def nms_numpy(dets: List[List[float]], iou_thr: float = 0.50, class_agnostic: bo
             i = order[0]
             out.append(dets_np[idx[i]].tolist())
 
-            xx1 = np.maximum(boxes[i, 0], boxes[order[1:], 0])
-            yy1 = np.maximum(boxes[i, 1], boxes[order[1:], 1])
-            xx2 = np.minimum(boxes[i, 2], boxes[order[1:], 2])
-            yy2 = np.minimum(boxes[i, 3], boxes[order[1:], 3])
+            xx1 = np.maximum(boxes[i, 0], boxes[idx[order[1:]], 0])
+            yy1 = np.maximum(boxes[i, 1], boxes[idx[order[1:]], 1])
+            xx2 = np.minimum(boxes[i, 2], boxes[idx[order[1:]], 2])
+            yy2 = np.minimum(boxes[i, 3], boxes[idx[order[1:]], 3])
 
             w = np.maximum(0.0, xx2 - xx1)
             h = np.maximum(0.0, yy2 - yy1)
             inter = w * h
 
             area0 = (boxes[i, 2] - boxes[i, 0]) * (boxes[i, 3] - boxes[i, 1])
-            area1 = (boxes[order[1:], 2] - boxes[order[1:], 0]) * (boxes[order[1:], 3] - boxes[order[1:], 1])
+            area1 = (boxes[idx[order[1:]], 2] - boxes[idx[order[1:]], 0]) * (boxes[idx[order[1:]], 3] - boxes[idx[order[1:]], 1])
             iou = inter / (area0 + area1 - inter + 1e-9)
 
             order = order[1:][iou < iou_thr]
@@ -71,13 +114,13 @@ def predict_tiled(
     max_det: int = 2000,
     class_agnostic_nms: bool = True,
     device: Optional[int] = 0,
-    pad_edge: bool = False,
+    pad_edge: bool = False,     # ← 新增：是否把边缘不足整块的切片补黑到tile大小
 ) -> List[List[float]]:
     H, W = image.shape[:2]
     step = max(1, int(tile * (1.0 - overlap)))
     dets: List[List[float]] = []
 
-    # 关键：显式补上"贴边"的最后一块，避免漏扫
+    # 关键：显式补上“贴边”的最后一块，避免漏扫
     xs = list(range(0, max(1, W - tile + 1), step))
     if not xs or xs[-1] != max(0, W - tile):
         xs.append(max(0, W - tile))
@@ -119,67 +162,141 @@ def predict_tiled(
 
 
 
-def get_tiled_detections(
-    model_path: str,
+
+# ==========================
+# 整图推理（自动 img 尺寸 + OOM 回退）
+# ==========================
+def ceil32(x: int) -> int:
+    return int((x + 31) // 32 * 32)
+
+
+def predict_full_image_with_auto_imgsz(
+    model: YOLO,
+    image: np.ndarray,
+    base_conf: float = 0.25,
+    iou: float = 0.45,
+    imgsz_cap: int = 1536,
+    max_det: int = 1200,
+    device: Optional[int] = 0,
+) -> Tuple[object, int, float]:
+    """
+    尝试用尽可能大的 imgsz 推理，显存不足时自动回退。
+    返回：(ultralytics Result 对象, 实际使用的imgsz, 使用的conf)
+    """
+    H, W = image.shape[:2]
+    max_side = max(H, W)
+
+    desired = ceil32(min(max_side, imgsz_cap))
+    if desired < 640:
+        desired = 640
+
+    # 大图适当放宽置信度
+    auto_conf = 0.15 if max_side >= 2000 else (0.20 if max_side >= 1400 else base_conf)
+
+    fallback_list = [desired, 1408, 1280, 1152, 1024, 896, 768, 640]
+    last_err = None
+    for s in fallback_list:
+        try:
+            results = model.predict(
+                source=image, imgsz=s, conf=auto_conf, iou=iou, max_det=max_det, verbose=False, device=device
+            )
+            return results[0], s, auto_conf
+        except Exception as e:
+            last_err = e
+            continue
+
+    raise RuntimeError(f"整图推理失败（可能显存不足）：{last_err}")
+
+
+
+
+# ==========================
+# 单张推理（自动策略）
+# ==========================
+def annotate_image_auto(
+    model: YOLO,
     image_path: str,
+    output_path: Optional[str] = None,
+    base_conf: float = 0.25,
+    iou: float = 0.45,
+    imgsz_cap: int = 1536,
+    tiled_trigger_max_side: int = 2000,
+    tiled_trigger_ratio: float = 2.2,
     tile: int = 640,
     overlap: float = 0.2,
-    conf: float = 0.15,
-    iou: float = 0.45,
-    device: Optional[str] = None,
-) -> List[List[float]]:
-    if not os.path.exists(model_path):
-        raise FileNotFoundError(f"模型文件不存在: {model_path}")
+    device: Optional[int] = 0,
+    show_result: bool = False,
+    vis_conf: float = 0.8,    
+) -> bool:
+    """
+    自动选择策略（滑窗or整图），并输出可视化结果。
+    """
     if not os.path.exists(image_path):
-        raise FileNotFoundError(f"图片文件不存在: {image_path}")
-
-    # 若无GPU，强制CPU
-    if device is None:
-        try:
-            import torch
-            device = "0" if torch.cuda.is_available() else "cpu"
-        except Exception:
-            device = "cpu"
-
-    # eprint(f"[INFO] load model: {model_path}, device={device}")
-    model = YOLO(model_path)
+        print(f"错误：找不到图像文件 {image_path}")
+        return False
 
     img = cv2.imread(image_path)
     if img is None:
-        raise ValueError(f"无法读取图片: {image_path}")
+        print(f"错误：无法读取图像 {image_path}")
+        return False
 
-    dets = predict_tiled(
-        model=model,
-        image=img,
-        tile=tile,
-        overlap=overlap,
-        conf=conf,
-        iou=iou,
-        device=device,  # ultralytics 接受 'cpu' 或 '0'
-    )
-    return dets
-
-if __name__ == "__main__":
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True)
-    p.add_argument("--image", required=True)
-    p.add_argument("--tile", type=int, default=640)
-    p.add_argument("--overlap", type=float, default=0.2)
-    p.add_argument("--conf", type=float, default=0.10)   # 降低阈值更易出框
-    p.add_argument("--iou", type=float, default=0.45)
-    p.add_argument("--device", type=str, default=None)   # 'cpu' 或 '0'
-    args = p.parse_args()
+    H, W = img.shape[:2]
+    max_side, min_side = max(H, W), min(H, W)
+    use_tiled = (max_side >= tiled_trigger_max_side) or (max_side / max(1, min_side) >= tiled_trigger_ratio)
 
     try:
-        dets = get_tiled_detections(
-            model_path=args.model,
+        t0 = time.time()
+        if use_tiled:
+            dets = predict_tiled(
+                model, img, tile=tile, overlap=overlap, conf=0.15, iou=iou,
+                max_det=2000, class_agnostic_nms=True, device=device
+            )
+            return dets
+        else:
+            result, used_imgsz, used_conf = predict_full_image_with_auto_imgsz(
+                model, img, base_conf=base_conf, iou=iou, imgsz_cap=imgsz_cap, max_det=1200, device=device
+            )
+            return result
+    except Exception as e:
+        print(f"预测时出错：{e}")
+        
+
+
+# ==========================
+# CLI
+# ==========================
+def main():
+    parser = argparse.ArgumentParser(description="YOLO 自动分辨率自适应推理（整图/滑窗）")
+    parser.add_argument("--model", type=str, required=True, help="模型路径，如 /root/runs/detect/train8/weights/best.pt")
+    parser.add_argument("--image", type=str, required=True, help="单张图片或目录")
+    parser.add_argument("--conf", type=float, default=0.25, help="基础置信度（自动策略会在此基础上调整）")
+    parser.add_argument("--iou", type=float, default=0.45, help="NMS IoU 阈值")
+    parser.add_argument("--imgsz-cap", type=int, default=1536, help="整图推理时的 imgsz 上限（32的倍数自动对齐）")
+    parser.add_argument("--tile", type=int, default=640, help="滑窗 tile 尺寸（与训练一致）")
+    parser.add_argument("--overlap", type=float, default=0.2, help="滑窗重叠比例")
+    parser.add_argument("--tiled-max-side", type=int, default=2000, help="当 max(H,W) ≥ 该值时启用滑窗")
+    parser.add_argument("--tiled-ratio", type=float, default=2.2, help="当 max/min ≥ 该比值时启用滑窗")
+    parser.add_argument("--device", type=str, default="auto", help="设备: auto/cpu/mps/0/1/0,1")
+    parser.add_argument("--vis-conf", type=float, default=0.8)
+
+    args = parser.parse_args()
+    dev = resolve_device(args.device)
+    model = YOLO(args.model)
+
+    try:
+        dets = annotate_image_auto(
+            model=model,
             image_path=args.image,
+            base_conf=args.conf,
+            iou=args.iou,
+            imgsz_cap=args.imgsz_cap,
+            tiled_trigger_max_side=args.tiled_max_side,
+            tiled_trigger_ratio=args.tiled_ratio,
             tile=args.tile,
             overlap=args.overlap,
-            conf=args.conf,
-            iou=args.iou,
-            device=args.device,
+            device=dev,
+            show_result=False,
+            vis_conf=args.vis_conf,
         )
         # ---- 关键：stdout 只输出一行 JSON ----
         print(json.dumps(dets, ensure_ascii=False))
@@ -187,3 +304,10 @@ if __name__ == "__main__":
     except Exception as e:
         eprint(f"[ERROR] {e}")
         sys.exit(1)
+
+    
+
+
+
+if __name__ == "__main__":
+    main()

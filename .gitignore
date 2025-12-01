@@ -5,6 +5,8 @@
 **/myenv
 **/exp
 **/datasets
+**/test
+**/.venv
 
 # misc
 **/.DS_Store
@@ -14,5 +16,6 @@
 *.png
 *.pdf
 *.jpg
+*.pth
 package-lock.json
 

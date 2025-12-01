@@ -71,6 +71,7 @@ app.post("/api/projects", upload.single("pdf"), async (req, res) => {
 
 // 工程状态查询接口
 app.get("/api/projects", async (req, res) => {
+  console.log("=== 查询接口被调用 ===");
   try {
     const [results] = await db.promise().query(
       `SELECT 
@@ -180,6 +181,33 @@ app.get("/api/project", async (req, res) => {
   }
 });
 
+app.get("/api/marks", async (req, res) => {
+  try {
+    const [results] = await db.promise().query(
+      `SELECT 
+          p.id, 
+          p.cls,
+          p.label, 
+          p.name, 
+          p.clr,
+          p.price,
+          p.icon,
+          p.desc
+      FROM mark p;`
+    );
+    if (results.length === 0) {
+      return res.status(404).json({ error: "标注不存在" });
+    }
+
+    res.json({
+      data: results
+    });
+  } catch (error) {
+    console.error("查询标注错误:", error);
+    res.status(500).json({ error: "服务器内部错误" });
+  }
+});
+
 // 保存检测结果接口
 app.post("/api/detection/save", async (req, res) => {
   try {
@@ -210,6 +238,95 @@ app.post("/api/detection/save", async (req, res) => {
     res.status(500).json({ success: false, message: "服务器内部错误" });
   }
 });
+
+// 删除项目接口
+app.post("/api/project/delete", async (req, res) => {
+  console.log("=== 删除接口被调用 ===");
+  console.log("请求体:", req.body);
+  console.log("请求头:", req.headers);
+
+  const connection = await db.promise().getConnection();
+  try {
+    await connection.beginTransaction();
+    const { id } = req.body;
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: "项目ID不能为空"
+      });
+    }
+
+    // 1. 查询项目信息，获取文件路径
+    const [projects] = await connection.query("SELECT pdf_path, png_path FROM projects WHERE id = ?", [id]);
+
+    if (projects.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "项目不存在"
+      });
+    }
+
+    const project = projects[0];
+    const filesToDelete = [];
+
+    // 收集要删除的文件路径
+    if (project.pdf_path) {
+      filesToDelete.push(project.pdf_path);
+    }
+    if (project.png_path) {
+      filesToDelete.push(project.png_path);
+    }
+
+    // 2. 删除detections表中的相关记录
+    await connection.query("DELETE FROM detections WHERE project_id = ?", [id]);
+
+    // 3. 删除projects表中的记录
+    await connection.query("DELETE FROM projects WHERE id = ?", [id]);
+
+    // 4. 提交事务
+    await connection.commit();
+
+    // 5. 删除物理文件（在事务提交后执行，避免事务回滚但文件已删除的情况）
+    for (const filePath of filesToDelete) {
+      try {
+        if (filePath && (await fileExists(filePath))) {
+          await fs.unlink(filePath);
+          console.log(`已删除文件: ${filePath}`);
+        }
+      } catch (fileError) {
+        // 文件删除失败不影响主要逻辑，只记录日志
+        console.error(`删除文件失败: ${filePath}`, fileError);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "项目删除成功"
+    });
+  } catch (error) {
+    // 回滚事务
+    await connection.rollback();
+
+    console.error("删除项目错误:", error);
+    res.status(500).json({
+      success: false,
+      message: "服务器内部错误"
+    });
+  } finally {
+    connection.release();
+  }
+});
+
+// 辅助函数：检查文件是否存在
+async function fileExists(filePath) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 app.listen(3000, () => {
   console.log("后端服务器运行在端口3000");
